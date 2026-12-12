@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ChevronDown, ChevronUp, Eye, Layers, Video } from 'lucide-react';
@@ -284,7 +285,11 @@ export const City3DViewport: React.FC<City3DViewportProps> = ({
     });
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.35, metalness: 0.82 });
     const housingMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6, metalness: 0.4 });
-    const buildingMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.25 });
+    const buildingBodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.76, metalness: 0.12 });
+    const buildingGlassMat = new THREE.MeshStandardMaterial({ color: 0x28465c, roughness: 0.2, metalness: 0.48, emissive: 0x0b1723, emissiveIntensity: 0.18 });
+    const buildingFrameMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.48, metalness: 0.58 });
+    const buildingPodiumMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82, metalness: 0.12 });
+    const buildingRoofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.86, metalness: 0.18 });
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b3621, roughness: 0.92 });
     const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.02 });
 
@@ -656,8 +661,8 @@ export const City3DViewport: React.FC<City3DViewportProps> = ({
         heatmapMeshes.set(link.id, { mesh: hMesh, mat: hMat });
       }
 
-      // Urban Architecture Blocks & Street Trees via InstancedMesh
-      const buildingPositions: Array<{ x: number; z: number; w: number; h: number; d: number; tone: number }> = [];
+      // Procedural contemporary city architecture: varied towers, podiums, glazing, fins and roof plant.
+      const buildingPositions: Array<{ x: number; z: number; w: number; h: number; d: number; tone: number; style: number }> = [];
       const treePositions: Array<{ x: number; z: number; scale: number }> = [];
 
       const nearRoad = (wx: number, wz: number, margin: number) => {
@@ -686,32 +691,135 @@ export const City3DViewport: React.FC<City3DViewportProps> = ({
             }
             continue;
           }
-          const w = 22 + bRand() * 14;
-          const d = 22 + bRand() * 14;
-          const h = 14 + bRand() * 38;
-          buildingPositions.push({ x: gx, z: gz, w, h, d, tone: bRand() });
+          const w = 23 + bRand() * 13;
+          const d = 23 + bRand() * 13;
+          const style = Math.floor(bRand() * 4);
+          const h = style === 0 ? 30 + bRand() * 34 : style === 1 ? 18 + bRand() * 22 : style === 2 ? 14 + bRand() * 16 : 24 + bRand() * 30;
+          buildingPositions.push({ x: gx, z: gz, w, h, d, tone: bRand(), style });
         }
       }
 
       if (buildingPositions.length > 0) {
-        const bGeo = new THREE.BoxGeometry(1, 1, 1);
-        disposableStaticGeos.push(bGeo);
-        const bInst = new THREE.InstancedMesh(bGeo, buildingMat, buildingPositions.length);
-        bInst.castShadow = !isSoftGl;
-        bInst.receiveShadow = true;
+        const bodyGeo = new RoundedBoxGeometry(1, 1, 1, 3, 0.035);
+        const podiumGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.025);
+        const roofGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.025);
+        const windowGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.025);
+        const finGeo = new THREE.BoxGeometry(1, 1, 1);
+        const ledgeGeo = new THREE.BoxGeometry(1, 1, 1);
+        const roofUnitGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.04);
+        disposableStaticGeos.push(bodyGeo, podiumGeo, roofGeo, windowGeo, finGeo, ledgeGeo, roofUnitGeo);
+
+        const bodies = new THREE.InstancedMesh(bodyGeo, buildingBodyMat, buildingPositions.length);
+        const podiums = new THREE.InstancedMesh(podiumGeo, buildingPodiumMat, buildingPositions.length);
+        const roofCaps = new THREE.InstancedMesh(roofGeo, buildingFrameMat, buildingPositions.length);
+        const windowTransforms: THREE.Matrix4[] = [];
+        const finTransforms: THREE.Matrix4[] = [];
+        const ledgeTransforms: THREE.Matrix4[] = [];
+        const roofUnitTransforms: THREE.Matrix4[] = [];
+
         buildingPositions.forEach((b, i) => {
-          _dummy.position.set(b.x, b.h * 0.5, b.z);
+          const { x, z, w, h, d, tone, style } = b;
+          const floors = Math.max(3, Math.floor(h / (style === 1 ? 3.15 : 3.45)));
+          const hue = style === 1 ? 0.09 : style === 2 ? 0.035 : style === 3 ? 0.56 : 0.58;
+          const saturation = style === 3 ? 0.22 : 0.12 + tone * 0.12;
+          _color.setHSL(hue, saturation, 0.38 + tone * 0.12);
+          _dummy.position.set(x, h * 0.5, z);
           _dummy.rotation.set(0, 0, 0);
-          _dummy.scale.set(b.w, b.h, b.d);
+          _dummy.scale.set(w, h, d);
           _dummy.updateMatrix();
-          bInst.setMatrixAt(i, _dummy.matrix);
-          _color.setHSL(0.6, 0.14, 0.14 + b.tone * 0.09);
-          bInst.setColorAt(i, _color);
+          bodies.setMatrixAt(i, _dummy.matrix);
+          bodies.setColorAt(i, _color);
+
+          _dummy.position.set(x, 0.9, z);
+          _dummy.scale.set(w * 1.055, 1.8, d * 1.055);
+          _dummy.updateMatrix();
+          podiums.setMatrixAt(i, _dummy.matrix);
+
+          _dummy.position.set(x, h + 0.34, z);
+          _dummy.scale.set(w * 0.94, 0.68, d * 0.94);
+          _dummy.updateMatrix();
+          roofCaps.setMatrixAt(i, _dummy.matrix);
+
+          const colsFront = Math.max(3, Math.floor(w / 4.1));
+          const colsSide = Math.max(3, Math.floor(d / 4.1));
+          for (let floor = 0; floor < floors; floor++) {
+            const wy = 2.45 + floor * (h / floors);
+            if (wy > h - 1.7) continue;
+            for (let col = 0; col < colsFront; col++) {
+              const px = x - w * 0.5 + (col + 0.5) * (w / colsFront);
+              for (const face of [-1, 1]) {
+                _dummy.position.set(px, wy, z + face * (d * 0.5 + 0.055));
+                _dummy.rotation.set(0, 0, 0);
+                _dummy.scale.set(Math.min(2.25, w / colsFront * 0.7), 1.55, 0.12);
+                _dummy.updateMatrix();
+                windowTransforms.push(_dummy.matrix.clone());
+              }
+            }
+            for (let col = 0; col < colsSide; col++) {
+              const pz = z - d * 0.5 + (col + 0.5) * (d / colsSide);
+              for (const face of [-1, 1]) {
+                _dummy.position.set(x + face * (w * 0.5 + 0.055), wy, pz);
+                _dummy.rotation.set(0, Math.PI / 2, 0);
+                _dummy.scale.set(Math.min(2.25, d / colsSide * 0.7), 1.55, 0.12);
+                _dummy.updateMatrix();
+                windowTransforms.push(_dummy.matrix.clone());
+              }
+            }
+          }
+
+          // Architectural vertical fins and balcony / slab lines break up flat facades.
+          const finCount = style === 3 ? 0 : Math.max(2, Math.floor(w / 8));
+          for (let f = 0; f < finCount; f++) {
+            const fx = x - w * 0.42 + f * (w * 0.84 / Math.max(1, finCount - 1));
+            for (const face of [-1, 1]) {
+              _dummy.position.set(fx, h * 0.51, z + face * (d * 0.5 + 0.13));
+              _dummy.rotation.set(0, 0, 0);
+              _dummy.scale.set(0.22, h * 0.94, 0.2);
+              _dummy.updateMatrix();
+              finTransforms.push(_dummy.matrix.clone());
+            }
+          }
+          if (style === 1 || style === 2) {
+            for (let floor = 1; floor < floors; floor++) {
+              const fy = 1.9 + floor * (h / floors);
+              for (const face of [-1, 1]) {
+                _dummy.position.set(x, fy, z + face * (d * 0.5 + 0.16));
+                _dummy.rotation.set(0, 0, 0);
+                _dummy.scale.set(w * 0.98, 0.14, 0.42);
+                _dummy.updateMatrix();
+                ledgeTransforms.push(_dummy.matrix.clone());
+              }
+            }
+          }
+
+          // Low-profile rooftop HVAC / lift overrun structures.
+          const units = style === 0 ? 2 : 1;
+          for (let u = 0; u < units; u++) {
+            _dummy.position.set(x + (u - (units - 1) * 0.5) * 4.2, h + 0.95, z);
+            _dummy.rotation.set(0, 0, 0);
+            _dummy.scale.set(2.8, 1.1, 2.2);
+            _dummy.updateMatrix();
+            roofUnitTransforms.push(_dummy.matrix.clone());
+          }
         });
-        bInst.instanceMatrix.needsUpdate = true;
-        if (bInst.instanceColor) bInst.instanceColor.needsUpdate = true;
-        bInst.computeBoundingSphere();
-        staticCityGroup.add(bInst);
+
+        const windows = new THREE.InstancedMesh(windowGeo, buildingGlassMat, windowTransforms.length);
+        const fins = new THREE.InstancedMesh(finGeo, buildingFrameMat, finTransforms.length);
+        const ledges = new THREE.InstancedMesh(ledgeGeo, buildingFrameMat, ledgeTransforms.length);
+        const roofUnits = new THREE.InstancedMesh(roofUnitGeo, buildingRoofMat, roofUnitTransforms.length);
+        windowTransforms.forEach((m, i) => windows.setMatrixAt(i, m));
+        finTransforms.forEach((m, i) => fins.setMatrixAt(i, m));
+        ledgeTransforms.forEach((m, i) => ledges.setMatrixAt(i, m));
+        roofUnitTransforms.forEach((m, i) => roofUnits.setMatrixAt(i, m));
+
+        for (const mesh of [bodies, podiums, roofCaps, windows, fins, ledges, roofUnits]) {
+          mesh.castShadow = !isSoftGl;
+          mesh.receiveShadow = true;
+          mesh.instanceMatrix.needsUpdate = true;
+          mesh.computeBoundingSphere();
+        }
+        if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
+        staticCityGroup.add(bodies, podiums, roofCaps, windows, fins, ledges, roofUnits);
       }
 
       if (treePositions.length > 0) {
@@ -1154,7 +1262,11 @@ export const City3DViewport: React.FC<City3DViewportProps> = ({
       whiteLineMat.dispose();
       poleMat.dispose();
       housingMat.dispose();
-      buildingMat.dispose();
+      buildingBodyMat.dispose();
+      buildingGlassMat.dispose();
+      buildingFrameMat.dispose();
+      buildingPodiumMat.dispose();
+      buildingRoofMat.dispose();
       trunkMat.dispose();
       crownMat.dispose();
       rainGeo.dispose();
