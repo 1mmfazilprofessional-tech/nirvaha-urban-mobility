@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Download,
   Globe,
   Pause,
   Play,
@@ -153,7 +152,6 @@ export default function App() {
   const [speedMultiplier, setSpeedMultiplier] = useState<number>(2);
   const [showHeatmap, setShowHeatmap] = useState<boolean>(false);
   const [emergencyClass, setEmergencyClass] = useState<VehicleClass>('AMBULANCE');
-  const [downloadingZip, setDownloadingZip] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const inFlightRef = useRef<boolean>(false);
 
@@ -342,29 +340,6 @@ export default function App() {
     }
   };
 
-  const handleDownloadZip = async () => {
-    if (downloadingZip) return;
-    setDownloadingZip(true);
-    try {
-      const res = await fetch('/api/download-zip');
-      if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'nirvaha_platform.zip';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-      setErrorMsg(null);
-    } catch (err) {
-      setErrorMsg((err as Error).message);
-    } finally {
-      setDownloadingZip(false);
-    }
-  };
-
   const selectedIntersection = useMemo(
     () =>
       snapshot?.intersections.find((i) => i.id === selectedIntersectionId) ??
@@ -546,14 +521,6 @@ export default function App() {
                           {configOpen ? 'Close City Config' : 'Configure City / GeoJSON'}
                         </button>
 
-                        <button
-                          onClick={() => void handleDownloadZip()}
-                          disabled={downloadingZip}
-                          className="px-3 py-1.5 text-xs font-medium bg-[#111827] hover:bg-slate-800 border border-slate-700 text-slate-200 rounded flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
-                        >
-                          <Download className="w-3.5 h-3.5 text-emerald-400" />
-                          {downloadingZip ? 'Preparing ZIP...' : 'Download ZIP'}
-                        </button>
                       </div>
                     </div>
 
