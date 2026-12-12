@@ -285,7 +285,7 @@ export const City3DViewport: React.FC<City3DViewportProps> = ({
     });
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.35, metalness: 0.82 });
     const housingMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6, metalness: 0.4 });
-    const buildingBodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.76, metalness: 0.12 });
+    const buildingBodyMat = new THREE.MeshPhysicalMaterial({ color: 0x9fc8dc, roughness: 0.24, metalness: 0.52, clearcoat: 0.95, clearcoatRoughness: 0.08, envMapIntensity: 1.35 });
     const buildingGlassMat = new THREE.MeshStandardMaterial({ color: 0x28465c, roughness: 0.2, metalness: 0.48, emissive: 0x0b1723, emissiveIntensity: 0.18 });
     const buildingFrameMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.48, metalness: 0.58 });
     const buildingPodiumMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82, metalness: 0.12 });
@@ -821,6 +821,70 @@ export const City3DViewport: React.FC<City3DViewportProps> = ({
         if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
         staticCityGroup.add(bodies, podiums, roofCaps, windows, fins, ledges, roofUnits);
       }
+
+      // Signature skyline: glass spires layered above existing towers; road and simulation geometry remain untouched.
+      const landmarkCandidates = [...buildingPositions]
+        .sort((a, b) => b.h - a.h || b.w - a.w)
+        .filter((b, index, list) => list.slice(0, index).every((p) => Math.hypot(p.x - b.x, p.z - b.z) > 105))
+        .slice(0, 3);
+      const landmarkGlass = new THREE.MeshPhysicalMaterial({
+        color: 0x72c9e8, roughness: 0.12, metalness: 0.62, transparent: true,
+        opacity: 0.9, clearcoat: 1, clearcoatRoughness: 0.035,
+        emissive: 0x082b42, emissiveIntensity: 0.28,
+      });
+      const landmarkSteel = new THREE.MeshStandardMaterial({ color: 0xc4d8e6, metalness: 0.88, roughness: 0.2 });
+      const landmarkCyan = new THREE.MeshBasicMaterial({ color: 0x38d9ff });
+      const landmarkGold = new THREE.MeshBasicMaterial({ color: 0xd9b879 });
+      disposableStaticMats.push(landmarkGlass, landmarkSteel, landmarkCyan, landmarkGold);
+
+      landmarkCandidates.forEach((b, index) => {
+        const tower = new THREE.Group();
+        tower.position.set(b.x, b.h, b.z);
+        const height = 42 + index * 7;
+        const shellGeo = new THREE.CylinderGeometry(3.8, 10.5, height, 10, 5, false);
+        const shell = new THREE.Mesh(shellGeo, landmarkGlass);
+        shell.position.y = height * 0.5;
+        shell.castShadow = !isSoftGl;
+        shell.receiveShadow = true;
+        tower.add(shell);
+        disposableStaticGeos.push(shellGeo);
+
+        const crownGeo = new THREE.CylinderGeometry(2.8, 4.1, 2.4, 10);
+        const crown = new THREE.Mesh(crownGeo, landmarkSteel);
+        crown.position.y = height + 0.8;
+        tower.add(crown);
+        disposableStaticGeos.push(crownGeo);
+        const spireGeo = new THREE.CylinderGeometry(0.12, 0.72, 15, 8);
+        const spire = new THREE.Mesh(spireGeo, landmarkSteel);
+        spire.position.y = height + 9.3;
+        tower.add(spire);
+        disposableStaticGeos.push(spireGeo);
+
+        for (let rib = 0; rib < 4; rib++) {
+          const angle = (rib / 4) * Math.PI * 2;
+          const ribGeo = new THREE.CylinderGeometry(0.12, 0.2, height + 2, 6);
+          const ribMesh = new THREE.Mesh(ribGeo, landmarkSteel);
+          ribMesh.position.set(Math.cos(angle) * 6.1, (height + 2) * 0.5, Math.sin(angle) * 6.1);
+          tower.add(ribMesh);
+          disposableStaticGeos.push(ribGeo);
+        }
+
+        for (const [y, radius, material] of [
+          [height * 0.28, 8.9, landmarkGold],
+          [height * 0.72, 5.8, landmarkCyan],
+          [height + 2.1, 4.3, landmarkGold],
+        ] as Array<[number, number, THREE.Material]>) {
+          const ringGeo = new THREE.TorusGeometry(radius, 0.22, 8, 40);
+          const ring = new THREE.Mesh(ringGeo, material);
+          ring.position.y = y;
+          tower.add(ring);
+          disposableStaticGeos.push(ringGeo);
+        }
+        tower.traverse((object) => {
+          if (object instanceof THREE.Mesh) object.castShadow = !isSoftGl;
+        });
+        staticCityGroup.add(tower);
+      });
 
       if (treePositions.length > 0) {
         const tGeo = new THREE.CylinderGeometry(0.28, 0.4, 2.6, 6);
