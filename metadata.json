@@ -1,6 +1,13 @@
 {
-  "name": "NIRVĀHA — Urban Mobility Orchestration & Road Safety System",
-  "description": "Deterministic multi-intersection urban traffic simulation, mathematical signal optimization, emergency corridor coordination, road safety monitoring, and classical computer vision analytics.",
+  "name": "NIRVĀHA — Global Urban Mobility Orchestration & Road Safety Platform",
+  "description": "Deterministic multi-intersection traffic simulation, explainable signal optimization, emergency corridor coordination, 3D digital twin visualization, modular perception, regional road-network configuration, scientific benchmarking, and public road-safety awareness.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "Regional traffic-side and road-network configuration",
+    "Deterministic multi-intersection signal optimization",
+    "Emergency corridor routing and safe preemption",
+    "Three.js 3D traffic digital twin with 12 vehicle classes",
+    "Modular perception with deterministic fallback and privacy controls",
+    "Public road-safety awareness and scientific benchmarking"
+  ]
 }

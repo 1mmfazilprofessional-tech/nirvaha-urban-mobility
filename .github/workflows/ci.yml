@@ -1,0 +1,45 @@
+name: NIRVĀHA CI
+
+on:
+  push:
+    branches: [main, "enhancement/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nirvaha-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Python, TypeScript & production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Node dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check TypeScript
+        run: npm run lint
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Run Python unit and integration tests
+        run: python -m unittest discover -s tests -v
