@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { VehicleClass } from '../types';
 
 export interface VehicleRig {
@@ -236,7 +237,8 @@ export class VehicleModelFactory {
     mat: THREE.Material,
     castShadow = true
   ): THREE.Mesh {
-    const geo = new THREE.BoxGeometry(w, h, d);
+    const bevel = Math.max(0.012, Math.min(w, h, d) * 0.16);
+    const geo = new RoundedBoxGeometry(w, h, d, 3, bevel);
     this.assets.geometries.push(geo);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
@@ -518,18 +520,61 @@ export class VehicleModelFactory {
 
   createPedestrian(colorHex = 0x38bdf8): THREE.Group {
     const g = new THREE.Group();
-    const jacketMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.78, metalness: 0.05 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xe2c4a8, roughness: 0.7 });
-    this.assets.materials.push(jacketMat, pantsMat, headMat);
+    const jacketMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.78, metalness: 0.04 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x273449, roughness: 0.84 });
+    const headMat = new THREE.MeshStandardMaterial({ color: 0xe2c4a8, roughness: 0.68 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x20232a, roughness: 0.92 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.82 });
+    this.assets.materials.push(jacketMat, pantsMat, headMat, hairMat, shoeMat);
 
-    this.addBox(g, 0.22, 0.75, 0.24, 0, 0.38, -0.13, pantsMat, false);
-    this.addBox(g, 0.22, 0.75, 0.24, 0, 0.38, 0.13, pantsMat, false);
-    this.addBox(g, 0.34, 0.68, 0.52, 0, 1.08, 0, jacketMat, true);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), headMat);
-    this.assets.geometries.push(head.geometry);
-    head.position.set(0, 1.58, 0);
+    const capsule = (radius: number, length: number, material: THREE.Material, x: number, y: number, z: number, rotationZ = 0) => {
+      const geo = new THREE.CapsuleGeometry(radius, length, 4, 9);
+      this.assets.geometries.push(geo);
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.position.set(x, y, z);
+      mesh.rotation.z = rotationZ;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      g.add(mesh);
+      return mesh;
+    };
+
+    // Anatomical silhouette: torso, separate limbs, neck, head, hair and footwear.
+    capsule(0.22, 0.48, jacketMat, 0, 1.08, 0);
+    capsule(0.085, 0.52, pantsMat, -0.13, 0.43, 0.015, -0.035);
+    capsule(0.085, 0.52, pantsMat, 0.13, 0.43, -0.015, 0.035);
+    capsule(0.072, 0.48, jacketMat, -0.28, 1.12, 0, -0.28);
+    capsule(0.072, 0.48, jacketMat, 0.28, 1.12, 0, 0.28);
+    capsule(0.075, 0.12, headMat, 0, 1.47, 0);
+    const headGeo = new THREE.SphereGeometry(0.18, 16, 12);
+    this.assets.geometries.push(headGeo);
+    const head = new THREE.Mesh(headGeo, headMat);
+    head.position.set(0, 1.66, 0);
+    head.castShadow = true;
     g.add(head);
+
+    const hairGeo = new THREE.SphereGeometry(0.184, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.48);
+    this.assets.geometries.push(hairGeo);
+    const hair = new THREE.Mesh(hairGeo, hairMat);
+    hair.position.set(0, 1.69, 0);
+    g.add(hair);
+
+    const shoeGeo = new RoundedBoxGeometry(0.3, 0.14, 0.38, 2, 0.045);
+    this.assets.geometries.push(shoeGeo);
+    for (const side of [-1, 1]) {
+      const shoe = new THREE.Mesh(shoeGeo, shoeMat);
+      shoe.position.set(side * 0.14, 0.1, 0.07);
+      shoe.castShadow = true;
+      g.add(shoe);
+    }
+
+    // A compact shoulder bag gives the pedestrian silhouette more visual character.
+    const bagGeo = new RoundedBoxGeometry(0.22, 0.28, 0.12, 2, 0.035);
+    this.assets.geometries.push(bagGeo);
+    const bag = new THREE.Mesh(bagGeo, shoeMat);
+    bag.position.set(-0.2, 1.02, -0.2);
+    bag.castShadow = true;
+    g.add(bag);
     return g;
   }
 
