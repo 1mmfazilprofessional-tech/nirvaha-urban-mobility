@@ -1,0 +1,7 @@
+# Core runtime runs on Python 3.11 standard library with zero external packages required.
+# Optional acceleration / standalone desktop & CV bindings:
+numpy>=1.26.0
+networkx>=3.2
+flask>=3.0.0
+opencv-python-headless>=4.9.0
+pygame>=2.5.0
