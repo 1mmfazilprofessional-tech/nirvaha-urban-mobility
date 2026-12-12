@@ -22,7 +22,10 @@ class PythonBridge {
 
   private start(): void {
     this.readyPromise = new Promise<void>((resolveReady, rejectReady) => {
-      const child = spawn('python3', ['-u', '-m', 'nirvaha.bridge'], {
+      const isWindows = process.platform === 'win32';
+      const pythonCommand = process.env.PYTHON_BIN || (isWindows ? 'py' : 'python3');
+      const pythonPrefixArgs = !process.env.PYTHON_BIN && isWindows ? ['-3'] : [];
+      const child = spawn(pythonCommand, [...pythonPrefixArgs, '-u', '-m', 'nirvaha.bridge'], {
         cwd: process.cwd(),
         stdio: ['pipe', 'pipe', 'pipe'],
       });
@@ -68,15 +71,30 @@ class PythonBridge {
         console.error('[python-bridge stderr]', chunk.toString());
       });
 
+      child.on('error', (err) => {
+        console.error('[python-bridge] failed to spawn Python worker:', err);
+        this.proc = null;
+        for (const entry of this.pending.values()) {
+          clearTimeout(entry.timer);
+          entry.reject(err);
+        }
+        this.pending.clear();
+        if (!resolved) {
+          resolved = true;
+          rejectReady(err);
+        }
+      });
+
       child.on('exit', (code) => {
         console.error(`[python-bridge] exited with code ${code}`);
-        for (const [, entry] of this.pending) {
+        for (const entry of this.pending.values()) {
           clearTimeout(entry.timer);
           entry.reject(new Error('Python bridge restarted'));
         }
         this.pending.clear();
         this.proc = null;
         if (!resolved) {
+          resolved = true;
           rejectReady(new Error(`Python bridge failed to start (code ${code})`));
         }
       });
@@ -112,8 +130,18 @@ async function startServer(): Promise<void> {
 
   const bridge = new PythonBridge();
 
-  app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true, engine: 'python3-nirvaha' });
+  app.get('/api/health', async (_req: Request, res: Response) => {
+    try {
+      await bridge.call('state', {}, 5000);
+      res.json({ ok: true, engine: 'nirvaha-python', python_worker: 'ready' });
+    } catch (err) {
+      res.status(503).json({
+        ok: false,
+        engine: 'nirvaha-python',
+        python_worker: 'unavailable',
+        error: (err as Error).message,
+      });
+    }
   });
 
   app.get('/api/state', async (_req: Request, res: Response) => {
@@ -305,9 +333,13 @@ async function startServer(): Promise<void> {
     app.use(vite.middlewares);
   }
 
-  const PORT = 3000;
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`NIRVĀHA Control Center listening on http://0.0.0.0:${PORT}`);
+  const port = Number.parseInt(process.env.PORT || '3000', 10);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`Invalid PORT value: ${process.env.PORT}`);
+  }
+
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`NIRVĀHA Control Center listening on http://0.0.0.0:${port}`);
   });
 }
 
