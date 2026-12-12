@@ -237,7 +237,7 @@ export class VehicleModelFactory {
     mat: THREE.Material,
     castShadow = true
   ): THREE.Mesh {
-    const bevel = Math.max(0.012, Math.min(w, h, d) * 0.16);
+    const bevel = Math.max(0.018, Math.min(w, h, d) * 0.23);
     const geo = new RoundedBoxGeometry(w, h, d, 3, bevel);
     this.assets.geometries.push(geo);
     const mesh = new THREE.Mesh(geo, mat);
@@ -257,9 +257,10 @@ export class VehicleModelFactory {
         tire.position.set(wx, radius, side * zHalf);
         tire.castShadow = true;
         group.add(tire);
-        if (!small && !heavy) {
+        if (!small) {
           const hub = new THREE.Mesh(this.assets.hubGeoMed, this.assets.rimMat);
           hub.position.set(wx, radius, side * zHalf);
+          if (heavy) hub.scale.setScalar(1.35);
           group.add(hub);
         }
       }
@@ -285,6 +286,22 @@ export class VehicleModelFactory {
       this.addBox(group, 0.14, 0.16, 0.26, frontX, y, side * zSpan, this.assets.headLightMat, false);
       this.addBox(group, 0.14, 0.16, 0.28, rearX, y, side * zSpan, tailMat, false);
     }
+  }
+
+  private addPassengerCarDetails(group: THREE.Group, length: number, width: number, bodyY: number): void {
+    // Precision exterior trim shared by passenger sedans, SUVs and premium EVs.
+    for (const side of [-1, 1]) {
+      const z = side * (width * 0.5 + 0.025);
+      this.addBox(group, length * 0.42, 0.055, 0.045, -0.05, bodyY - 0.17, z, this.assets.chromeMat, false);
+      for (const x of [-0.58, 0.62]) {
+        this.addBox(group, 0.34, 0.055, 0.045, x, bodyY + 0.11, z, this.assets.chromeMat, false);
+      }
+      this.addBox(group, 0.32, 0.15, 0.2, length * 0.24, bodyY + 0.55, side * (width * 0.56), this.assets.darkTrimMat, false);
+      this.addBox(group, 0.16, 0.07, 0.12, length * 0.24, bodyY + 0.56, side * (width * 0.62), this.assets.chromeMat, false);
+    }
+    this.addBox(group, 0.12, 0.16, width * 0.78, length * 0.5, bodyY - 0.12, 0, this.assets.darkTrimMat, false);
+    this.addBox(group, 0.12, 0.13, width * 0.78, -length * 0.5, bodyY - 0.12, 0, this.assets.darkTrimMat, false);
+    this.addBox(group, 0.075, 0.2, width * 0.38, length * 0.505, bodyY + 0.02, 0, this.assets.chromeMat, false);
   }
 
   createVehicle(id: string, vClass: VehicleClass): VehicleRig {
@@ -359,6 +376,7 @@ export class VehicleModelFactory {
       }
       this.addBox(group, 4.86, 0.22, 2.02, 0, 0.36, 0, this.assets.darkTrimMat);
       this.addLightsPair(group, 2.38, -2.38, 0.72, 0.7, tailLightMat);
+      this.addPassengerCarDetails(group, 4.75, 1.98, 0.66);
     } else if (vClass === 'ELECTRIC_VEHICLE') {
       hitboxL = 4.6;
       hitboxW = 1.95;
@@ -370,6 +388,7 @@ export class VehicleModelFactory {
       // Aero teal EV accent strip
       this.addBox(group, 3.8, 0.08, 1.92, 0, 0.34, 0, this.assets.lidarDomeMat, false);
       this.addLightsPair(group, 2.24, -2.24, 0.62, 0.68, tailLightMat);
+      this.addPassengerCarDetails(group, 4.5, 1.88, 0.56);
     } else if (vClass === 'AUTONOMOUS_VEHICLE') {
       hitboxL = 4.65;
       hitboxW = 1.95;
@@ -390,6 +409,7 @@ export class VehicleModelFactory {
         this.addBox(group, 0.25, 0.14, 0.12, 0.6, 0.92, side, this.assets.lidarDomeMat, false);
       }
       this.addLightsPair(group, 2.26, -2.26, 0.62, 0.68, tailLightMat);
+      this.addPassengerCarDetails(group, 4.55, 1.9, 0.58);
     } else if (vClass === 'CITY_BUS' || vClass === 'BUS') {
       hitboxL = 11.2;
       hitboxW = 2.6;
@@ -489,6 +509,7 @@ export class VehicleModelFactory {
       // Push bumper
       this.addBox(group, 0.18, 0.42, 1.35, 2.44, 0.52, 0, this.assets.darkTrimMat, false);
       this.addLightsPair(group, 2.38, -2.38, 0.64, 0.7, tailLightMat);
+      this.addPassengerCarDetails(group, 4.75, 1.92, 0.56);
     } else {
       // CAR (Default passenger sedan)
       hitboxL = 4.5;
@@ -502,6 +523,7 @@ export class VehicleModelFactory {
       this.addBox(group, 1.45, 0.06, 1.48, -0.25, 1.3, 0, bodyMat);
       this.addBox(group, 4.44, 0.18, 1.86, 0, 0.32, 0, this.assets.darkTrimMat);
       this.addLightsPair(group, 2.2, -2.2, 0.62, 0.65, tailLightMat);
+      this.addPassengerCarDetails(group, 4.38, 1.84, 0.56);
     }
 
     // Dedicated simplified invisible raycast hitbox on Layer 1
