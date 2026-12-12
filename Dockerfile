@@ -11,7 +11,9 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY package.json ./
-RUN npm install --no-audit --no-fund
+# tsx, TypeScript, and Vite are build/runtime tools in devDependencies.
+# Include them explicitly because NODE_ENV=production is set above.
+RUN npm install --include=dev --no-audit --no-fund
 
 COPY . .
 
