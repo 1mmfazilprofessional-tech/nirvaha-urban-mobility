@@ -304,18 +304,6 @@ async function startServer(): Promise<void> {
     }
   });
 
-  const handleZipDownload = (_req: Request, res: Response) => {
-    const zipPath = path.resolve(process.cwd(), 'nirvaha_platform.zip');
-    if (!fs.existsSync(zipPath)) {
-      res.status(404).json({ error: 'Archive nirvaha_platform.zip not found' });
-      return;
-    }
-    res.download(zipPath, 'nirvaha_platform.zip');
-  };
-
-  app.get('/api/download-zip', handleZipDownload);
-  app.get('/nirvaha_platform.zip', handleZipDownload);
-
   const distPath = path.resolve(process.cwd(), 'dist');
   const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(distPath);
 
